@@ -1,0 +1,67 @@
+# Zajednicki stack: Ollama + Open WebUI + ComfyUI
+# Pokretanje:  docker compose up -d     (ili docker compose start)
+# Zaustavljanje: docker compose stop
+# Namjerno NEMA "restart:" politike -> nista se ne pali samo pri prijavi.
+name: local-llm
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "127.0.0.1:11434:11434"      # samo na ovom racunalu; Open WebUI ga vidi preko mreze
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_FLASH_ATTENTION=1     # manje VRAM-a za kontekst
+      - OLLAMA_KV_CACHE_TYPE=q8_0    # KV cache u q8 -> duzi kontekst u istih 16 GB
+      - OLLAMA_KEEP_ALIVE=2m         # LLM se brzo istovari da ComfyUI dobije VRAM
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    ports:
+      - "3000:8080"
+    volumes:
+      - webui_data:/app/backend/data
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    depends_on:
+      - ollama
+      - comfyui
+
+  comfyui:
+    build: ../comfyui
+    image: local-comfyui:latest
+    container_name: comfyui
+    ports:
+      - "127.0.0.1:8188:8188"        # ComfyUI nema prijavu -> samo lokalno
+    volumes:
+      - ../comfyui/models:/app/models
+      - ../comfyui/output:/app/output
+      - ../comfyui/input:/app/input
+      - ../comfyui/custom_nodes:/app/custom_nodes
+      - ../comfyui/user:/app/user
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  ollama_data:
+    external: true
+    name: downloads_ollama
+  webui_data:
+    external: true
+    name: local-llm_open-webui

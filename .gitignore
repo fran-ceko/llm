@@ -1,0 +1,16 @@
+# Modeli, slike i korisnicki podaci ne idu u git
+comfyui/models/*
+!comfyui/models/checkpoints/
+comfyui/models/checkpoints/*
+comfyui/output/*
+comfyui/input/*
+comfyui/custom_nodes/*
+comfyui/user/*
+!**/.gitkeep
+
+# Backupi i tajne
+backup/
+*.tgz
+*.tar.gz
+.env
+*.key
